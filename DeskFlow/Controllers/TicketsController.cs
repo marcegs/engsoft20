@@ -1,4 +1,5 @@
 using DeskFlow.Data;
+using DeskFlow.DTOs;
 using DeskFlow.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -72,12 +73,16 @@ public class TicketsController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Ticket>> CreateTicket([FromBody] CreateTicketRequest request)
     {
-        // Validar se o criador existe
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        if (!TicketPriorities.All.Contains(request.Priority))
+            return BadRequest(new { message = $"Prioridade inválida. Valores válidos: {string.Join(", ", TicketPriorities.All)}" });
+
         var creator = await _context.Users.FindAsync(request.CreatorId);
         if (creator == null)
             return BadRequest(new { message = "Usuário criador não encontrado" });
 
-        // Validar se a categoria existe
         var category = await _context.Categories.FindAsync(request.CategoryId);
         if (category == null)
             return BadRequest(new { message = "Categoria não encontrada" });
@@ -149,6 +154,9 @@ public class TicketsController : ControllerBase
 
         if (!string.IsNullOrEmpty(request.Priority) && ticket.Priority != request.Priority)
         {
+            if (!TicketPriorities.All.Contains(request.Priority))
+                return BadRequest(new { message = $"Prioridade inválida. Valores válidos: {string.Join(", ", TicketPriorities.All)}" });
+            
             changes.Add($"Prioridade alterada de '{ticket.Priority}' para '{request.Priority}'");
             ticket.Priority = request.Priority;
         }
@@ -182,21 +190,23 @@ public class TicketsController : ControllerBase
     [HttpPut("{id}/status")]
     public async Task<ActionResult> UpdateStatus(int id, [FromBody] UpdateStatusRequest request)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var ticket = await _context.Tickets.FindAsync(id);
         if (ticket == null)
             return NotFound(new { message = "Chamado não encontrado" });
 
-        var validStatuses = new[] { "Aberto", "Em Análise", "Em Progresso", "Resolvido", "Fechado" };
-        if (!validStatuses.Contains(request.Status))
-            return BadRequest(new { message = "Status inválido" });
+        if (!TicketStatuses.All.Contains(request.Status))
+            return BadRequest(new { message = $"Status inválido. Valores válidos: {string.Join(", ", TicketStatuses.All)}" });
 
         var previousStatus = ticket.Status;
         ticket.Status = request.Status;
 
-        if (request.Status == "Resolvido")
+        if (request.Status == TicketStatuses.Resolved)
             ticket.ResolvedAt = DateTime.UtcNow;
 
-        if (request.Status == "Fechado")
+        if (request.Status == TicketStatuses.Closed)
             ticket.ClosedAt = DateTime.UtcNow;
 
         ticket.UpdatedAt = DateTime.UtcNow;
@@ -267,36 +277,4 @@ public class TicketsController : ControllerBase
 
         return Ok(new { message = "Chamado removido com sucesso" });
     }
-}
-
-// DTOs
-public class CreateTicketRequest
-{
-    public required string Title { get; set; }
-    public required string Description { get; set; }
-    public required string Priority { get; set; }
-    public int CreatorId { get; set; }
-    public int CategoryId { get; set; }
-}
-
-public class UpdateTicketRequest
-{
-    public string? Title { get; set; }
-    public string? Description { get; set; }
-    public string? Priority { get; set; }
-    public int? AssignedToId { get; set; }
-    public int? UserId { get; set; }
-}
-
-public class UpdateStatusRequest
-{
-    public required string Status { get; set; }
-    public int UserId { get; set; }
-}
-
-public class CreateCommentRequest
-{
-    public required string Text { get; set; }
-    public int AuthorId { get; set; }
-    public bool IsInternal { get; set; }
 }

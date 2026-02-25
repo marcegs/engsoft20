@@ -1,4 +1,5 @@
 using DeskFlow.Data;
+using DeskFlow.DTOs;
 using DeskFlow.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +51,9 @@ public class CategoriesController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<Category>> CreateCategory([FromBody] CreateCategoryRequest request)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var category = new Category
         {
             Name = request.Name,
@@ -72,6 +76,9 @@ public class CategoriesController : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult> UpdateCategory(int id, [FromBody] UpdateCategoryRequest request)
     {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
         var category = await _context.Categories.FindAsync(id);
         if (category == null)
             return NotFound(new { message = "Categoria não encontrada" });
@@ -113,17 +120,4 @@ public class CategoriesController : ControllerBase
 
         return Ok(new { message = "Categoria removida com sucesso" });
     }
-}
-
-// DTOs
-public class CreateCategoryRequest
-{
-    public required string Name { get; set; }
-    public int SlaHours { get; set; }
-}
-
-public class UpdateCategoryRequest
-{
-    public string? Name { get; set; }
-    public int? SlaHours { get; set; }
 }

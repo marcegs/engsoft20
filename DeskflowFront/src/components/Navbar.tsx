@@ -36,7 +36,7 @@ export const Navbar: React.FC<NavbarProps> = () => {
             {user && (
               <>
                 <Button color="inherit" onClick={handleMenuOpen}>
-                  {user.nome}
+                  {user.name}
                 </Button>
                 <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={handleMenuClose}>
                   <MenuItem disabled>{user.role}</MenuItem>

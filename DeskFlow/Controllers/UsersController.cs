@@ -1,4 +1,5 @@
 using DeskFlow.Data;
+using DeskFlow.DTOs;
 using DeskFlow.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -56,12 +57,12 @@ public class UsersController : ControllerBase
     [HttpPost]
     public async Task<ActionResult<User>> CreateUser([FromBody] CreateUserRequest request)
     {
-        // Validar role
-        var validRoles = new[] { "Solicitante", "Agente de Suporte", "Gerente", "Admin" };
-        if (!validRoles.Contains(request.Role))
-            return BadRequest(new { message = "Role inválido. Roles válidos: Solicitante, Agente de Suporte, Gerente, Admin" });
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
 
-        // Verificar se email já existe
+        if (!Roles.All.Contains(request.Role))
+            return BadRequest(new { message = $"Role inválido. Roles válidos: {string.Join(", ", Roles.All)}" });
+
         var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
         if (existingUser != null)
             return BadRequest(new { message = "Email já cadastrado" });
@@ -107,9 +108,8 @@ public class UsersController : ControllerBase
 
         if (!string.IsNullOrEmpty(request.Role))
         {
-            var validRoles = new[] { "Solicitante", "Agente de Suporte", "Gerente", "Admin" };
-            if (!validRoles.Contains(request.Role))
-                return BadRequest(new { message = "Role inválido" });
+            if (!Roles.All.Contains(request.Role))
+                return BadRequest(new { message = $"Role inválido. Roles válidos: {string.Join(", ", Roles.All)}" });
             user.Role = request.Role;
         }
 
@@ -148,21 +148,4 @@ public class UsersController : ControllerBase
 
         return Ok(new { message = "Usuário removido com sucesso" });
     }
-}
-
-// DTOs
-public class CreateUserRequest
-{
-    public required string Name { get; set; }
-    public required string Email { get; set; }
-    public required string Role { get; set; } // Solicitante, Agente de Suporte, Gerente, Admin
-    public int? DepartmentId { get; set; }
-}
-
-public class UpdateUserRequest
-{
-    public string? Name { get; set; }
-    public string? Email { get; set; }
-    public string? Role { get; set; }
-    public int? DepartmentId { get; set; }
 }
