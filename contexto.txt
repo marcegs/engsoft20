@@ -1,0 +1,93 @@
+Este sistema, chamado ficticiamente de "DeskFlow", foca no gerenciamento de solicitações de suporte dentro de uma empresa.
+
+1. Funcionalidades Principais
+O sistema deve garantir que problemas sejam reportados, triados e resolvidos eficientemente.
+    • Abertura de Chamados: Criação de tickets com título, descrição, prioridade e anexos.
+    • Workflow de Status: Transição de estados (Aberto $\rightarrow$ Em Análise $\rightarrow$ Em Progresso $\rightarrow$ Resolvido $\rightarrow$ Fechado).
+    • SLA (Service Level Agreement): Cálculo automático do tempo limite para resolução baseado na prioridade.
+    • Base de Conhecimento: Artigos sugeridos automaticamente ao usuário antes de abrir um chamado.
+    • Dashboard de Métricas: Visualização de tempo médio de atendimento e volume de chamados por categoria.
+2. Tipos de Usuários e Permissões (RBAC)
+Ator	Descrição	Permissões Principais
+Solicitante	Usuário comum (funcionário).	Criar chamados; Visualizar/comentar nos seus chamados; Pesquisar base de conhecimento.
+Agente de Suporte	Técnico responsável.	Visualizar fila de espera; Atribuir chamados a si; Alterar status; Adicionar notas internas; Criar artigos.
+Gerente	Supervisor da equipe.	Todas as permissões de Agente; Visualizar dashboards gerenciais; Gerenciar categorias e SLAs; Reabrir chamados fechados.
+Admin	Administrador do sistema.	Gerenciar usuários e acessos; Configurar integrações (e-mail, Slack).
+3. Diagrama de Arquitetura (Visão Lógica)
+O sistema segue uma arquitetura baseada em microsserviços ou modularizada, separando claramente as responsabilidades.
+Snippet de código
+graph TD
+    User((Usuário)) -->|HTTPS/JSON| FE[Frontend - SPA]
+    FE -->|REST API| API_GW[API Gateway / Load Balancer]
+    
+    subgraph Backend Services
+    API_GW --> Auth[Serviço de Autenticação (Auth)]
+    API_GW --> Ticket[Serviço de Chamados (Core)]
+    API_GW --> KB[Serviço de Base de Conhecimento]
+    API_GW --> Notify[Serviço de Notificações]
+    end
+    
+    subgraph Data Layer
+    Ticket --> DB_Rel[(SQL Database)]
+    KB --> DB_Search[(Search Engine / NoSQL)]
+    Notify --> Queue[(Message Queue)]
+    end
+    
+    Queue --> Email_Work[Email Worker]
+    • Frontend: Single Page Application (SPA) para interatividade rápida.
+    • Backend: API RESTful que centraliza a regra de negócios.
+    • Banco de Dados: Híbrido (Relacional para consistência dos chamados, NoSQL/Search para busca rápida na base de conhecimento).
+4. Entidades Principais e Relacionamentos
+A modelagem de dados foca na rastreabilidade do histórico do chamado.
+    1. User (Usuário): id, nome, email, role, departamento_id
+    2. Ticket (Chamado): id, titulo, descricao, status, prioridade, criador_id, atribuido_a_id, data_criacao, data_limite (SLA)
+    3. TicketHistory (Histórico): id, ticket_id, usuario_id, mudanca_feita (ex: Status mudou de Aberto para Resolvido), timestamp
+    4. Comment (Comentário): id, ticket_id, autor_id, texto, is_internal (visível apenas p/ agentes)
+    5. Category (Categoria): id, nome, sla_horas
+Relacionamentos:
+    • User (1) $\leftrightarrow$ (N) Ticket (como Criador)
+    • User (1) $\leftrightarrow$ (N) Ticket (como Agente Responsável)
+    • Ticket (1) $\leftrightarrow$ (N) Comment
+    • Ticket (1) $\leftrightarrow$ (N) TicketHistory
+5. Endpoints da API (Principais Rotas REST)
+A API deve ser intuitiva e orientada a recursos.
+    • Autenticação
+        ◦ POST /auth/login: Retorna token JWT.
+    • Chamados (Tickets)
+        ◦ GET /tickets: Lista chamados (com filtros de status, prioridade).
+        ◦ POST /tickets: Cria um novo chamado.
+        ◦ GET /tickets/{id}: Detalhes de um chamado específico.
+        ◦ PATCH /tickets/{id}: Atualiza campos parciais (ex: atribuir agente).
+        ◦ PUT /tickets/{id}/status: Transição de status (ex: resolver).
+        ◦ POST /tickets/{id}/comments: Adiciona um comentário.
+    • Base de Conhecimento
+        ◦ GET /articles?q=impressora: Busca artigos por palavra-chave.
+6. Tecnologias Sugeridas
+Esta stack foca em robustez e escalabilidade moderna.
+    • Banco de Dados:
+        ◦ Relacional: PostgreSQL (pela robustez e suporte a JSONB se necessário).
+        ◦ Cache: Redis (para cache de sessões e filas de contagem de SLA).
+    • Backend:
+        ◦ Node.js (NestJS/Express) ou .NET Core (C#): Ótimos para APIs REST tipadas.
+        ◦ Docker: Para containerização da aplicação.
+    • Frontend:
+        ◦ React ou Vue.js: Componentização eficiente para dashboards.
+        ◦ Tailwind CSS: Para estilização rápida e responsiva.
+    • Infraestrutura:
+        ◦ Nginx: Como Reverse Proxy/Load Balancer.
+        ◦ RabbitMQ ou AWS SQS: Para processamento assíncrono de e-mails de notificação.
+7. Fluxo Principal: Resolução de um Chamado
+Descrição Textual do Fluxo:
+    1. Abertura: O Solicitante faz login, preenche o formulário de "Problema com Impressora" e envia.
+    2. Processamento: O Backend salva o chamado no banco como "Aberto", calcula o SLA (ex: 4 horas) e notifica o canal do suporte (via RabbitMQ $\rightarrow$ Slack/Email).
+    3. Triagem: O Agente visualiza a fila, abre o chamado e clica em "Assumir Chamado". O sistema muda o status para "Em Análise" e registra no histórico.
+    4. Interação: O Agente solicita mais info via comentário. O Solicitante recebe notificação e responde.
+    5. Resolução: O Agente resolve o problema, marca como "Resolvido" e preenche a "Causa Raiz".
+    6. Fechamento: O Solicitante valida a solução e o sistema muda para "Fechado" (ou fecha automaticamente após 48h sem interação).
+
+
+
+
+
+
+
